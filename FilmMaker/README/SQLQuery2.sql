@@ -1,0 +1,101 @@
+USE FilmMakerDb_Dev;
+GO
+
+CREATE TABLE FilmMaker.Countries
+(
+    Id BIGINT IDENTITY(1,1) NOT NULL,
+    [Name] NVARCHAR(100) NOT NULL,
+
+    CreatedBy BIGINT NULL,
+    UpdatedBy BIGINT NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),
+    UpdatedAt DATETIME2 NULL,
+    IsActive BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT PK_Countries PRIMARY KEY (Id)
+);
+GO
+
+CREATE TABLE FilmMaker.Cities
+(
+    Id BIGINT IDENTITY(1,1) NOT NULL,
+    CountryId BIGINT NOT NULL,
+    Name NVARCHAR(100) NOT NULL,
+
+    CreatedBy BIGINT NULL,
+    UpdatedBy BIGINT NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),
+    UpdatedAt DATETIME2 NULL,
+    IsActive BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT PK_Cities PRIMARY KEY (Id),
+
+    CONSTRAINT FK_Cities_Countries
+        FOREIGN KEY (CountryId)
+        REFERENCES FilmMaker.Countries(Id)
+);
+GO
+
+CREATE TABLE FilmMaker.LocationTypes
+(
+    Id BIGINT IDENTITY(1,1) NOT NULL,
+    Name NVARCHAR(100) NOT NULL,
+    Description NVARCHAR(500) NULL,
+
+    CreatedBy BIGINT NULL,
+    UpdatedBy BIGINT NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),
+    UpdatedAt DATETIME2 NULL,
+    IsActive BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT PK_LocationTypes PRIMARY KEY (Id)
+);
+GO
+
+CREATE TABLE FilmMaker.ServiceTypes
+(
+    Id BIGINT IDENTITY(1,1) NOT NULL,
+    Name NVARCHAR(100) NOT NULL,
+    Description NVARCHAR(500) NULL,
+
+    CreatedBy BIGINT NULL,
+    UpdatedBy BIGINT NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),
+    UpdatedAt DATETIME2 NULL,
+    IsActive BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT PK_ServiceTypes PRIMARY KEY (Id)
+);
+GO
+
+CREATE TABLE FilmMaker.ProjectTypes
+(
+    Id BIGINT IDENTITY(1,1) NOT NULL,
+    Name NVARCHAR(100) NOT NULL,
+    Description NVARCHAR(500) NULL,
+
+    CreatedBy BIGINT NULL,
+    UpdatedBy BIGINT NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),
+    UpdatedAt DATETIME2 NULL,
+    IsActive BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT PK_ProjectTypes PRIMARY KEY (Id)
+);
+GO
+
+CREATE TABLE FilmMaker.JobTitles
+(
+    Id BIGINT IDENTITY(1,1) NOT NULL,
+    Name NVARCHAR(100) NOT NULL,
+    Description NVARCHAR(500) NULL,
+
+    CreatedBy BIGINT NULL,
+    UpdatedBy BIGINT NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),
+    UpdatedAt DATETIME2 NULL,
+    IsActive BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT PK_JobTitles PRIMARY KEY (Id)
+);
+GO
