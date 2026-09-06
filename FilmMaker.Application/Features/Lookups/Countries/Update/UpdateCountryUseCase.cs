@@ -1,11 +1,15 @@
 using FilmMaker.Application.Abstractions.Persistence;
 using FilmMaker.Application.Common.Results;
+using FilmMaker.Application.Features.Lookups.Common;
 using FilmMaker.Application.Features.Lookups.Countries.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace FilmMaker.Application.Features.Lookups.Countries.Update;
 
-public sealed record UpdateCountryRequest(string Name);
+/// <summary>
+/// Partial update: a field left out (or sent as <c>null</c>) keeps its current value.
+/// </summary>
+public sealed record UpdateCountryRequest(string? Name);
 
 public sealed class UpdateCountryUseCase
 {
@@ -21,10 +25,13 @@ public sealed class UpdateCountryUseCase
         UpdateCountryRequest request,
         CancellationToken cancellationToken)
     {
-        var validationError = CountryValidation.Name(request.Name);
-        if (validationError is not null)
+        if (request.Name is not null)
         {
-            return ApplicationResult<CountryResponse>.Failure(validationError);
+            var validationError = LookupValidation.Name(request.Name, "Country");
+            if (validationError is not null)
+            {
+                return ApplicationResult<CountryResponse>.Failure(validationError);
+            }
         }
 
         var country = await _context.Countries
@@ -33,10 +40,27 @@ public sealed class UpdateCountryUseCase
         if (country is null)
         {
             return ApplicationResult<CountryResponse>.Failure(
-                new ApplicationError(ApplicationErrorType.NotFound, "Country was not found."));
+                new ApplicationError(ApplicationErrorType.NotFound, "Country was not found or is inactive."));
         }
 
-        country.Name = request.Name.Trim();
+        if (request.Name is not null)
+        {
+            var name = request.Name.Trim();
+
+            var nameTaken = await _context.Countries
+                .AnyAsync(
+                    other => other.Id != id && other.IsActive && other.Name == name,
+                    cancellationToken);
+
+            if (nameTaken)
+            {
+                return ApplicationResult<CountryResponse>.Failure(
+                    new ApplicationError(ApplicationErrorType.Conflict, "A country with this name already exists.", "name"));
+            }
+
+            country.Name = name;
+        }
+
         country.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(cancellationToken);

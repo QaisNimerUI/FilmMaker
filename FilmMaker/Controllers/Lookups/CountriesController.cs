@@ -1,5 +1,6 @@
 using FilmMaker.Application.Common.Results;
 using FilmMaker.Application.Common.Security;
+using FilmMaker.Application.Features.Lookups.Common;
 using FilmMaker.Application.Features.Lookups.Countries.Common;
 using FilmMaker.Application.Features.Lookups.Countries.Create;
 using FilmMaker.Application.Features.Lookups.Countries.Deactivate;
@@ -66,7 +67,7 @@ public sealed class CountriesController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return ToCountryActionResult(result);
+            return ToActionResult(result);
         }
 
         return CreatedAtAction(
@@ -84,34 +85,21 @@ public sealed class CountriesController : ControllerBase
     {
         var result = await _updateCountry.ExecuteAsync(id, request, cancellationToken);
 
-        return ToCountryActionResult(result);
+        return ToActionResult(result);
     }
 
     [HttpDelete("{id:long}")]
     [Authorize(Roles = UserRoles.Admin)]
-    public async Task<IActionResult> DeactivateCountry(
+    public async Task<ActionResult<LookupDeactivatedResponse>> DeactivateCountry(
         long id,
         CancellationToken cancellationToken)
     {
         var result = await _deactivateCountry.ExecuteAsync(id, cancellationToken);
 
-        if (result.IsSuccess)
-        {
-            return NoContent();
-        }
-
-        var firstError = result.Errors[0];
-
-        return firstError.Type switch
-        {
-            ApplicationErrorType.NotFound => NotFound(new { firstError.Message }),
-            ApplicationErrorType.Validation => ToValidationProblem(result.Errors),
-            _ => BadRequest(new { firstError.Message })
-        };
+        return ToActionResult(result);
     }
 
-    private ActionResult<CountryResponse> ToCountryActionResult(
-        ApplicationResult<CountryResponse> result)
+    private ActionResult<T> ToActionResult<T>(ApplicationResult<T> result)
     {
         if (result.IsSuccess)
         {

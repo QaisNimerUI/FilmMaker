@@ -8,7 +8,10 @@ public sealed class LocalAssetFileStorage : IAssetFileStorage
     {
         ["image/jpeg"] = ".jpg",
         ["image/png"] = ".png",
-        ["image/webp"] = ".webp"
+        ["image/webp"] = ".webp",
+        ["video/mp4"] = ".mp4",
+        ["video/quicktime"] = ".mov",
+        ["video/webm"] = ".webm"
     };
 
     private readonly IWebHostEnvironment _environment;
@@ -44,6 +47,20 @@ public sealed class LocalAssetFileStorage : IAssetFileStorage
         CancellationToken cancellationToken)
     {
         return await SaveAsync(file, Path.Combine("assets", "verification-requests", "iban-documents"), cancellationToken);
+    }
+
+    public async Task<string> SaveLocationMediaAsync(
+        AssetFile file,
+        CancellationToken cancellationToken)
+    {
+        return await SaveAsync(file, Path.Combine("assets", "locations", "media"), cancellationToken);
+    }
+
+    public async Task<string> SaveServiceImageAsync(
+        AssetFile file,
+        CancellationToken cancellationToken)
+    {
+        return await SaveAsync(file, Path.Combine("assets", "services", "images"), cancellationToken);
     }
 
     private async Task<string> SaveAsync(

@@ -1,53 +1,75 @@
+using System.Text.Json.Serialization;
 using FilmMaker.Infrastructure;
-using FilmMaker.Application.Features.Auth.CurrentUser;
-using FilmMaker.Application.Features.Auth.Login;
 using FilmMaker.Application.Features.Auth.Signup;
-using FilmMaker.Application.Features.Lookups.Countries.Create;
-using FilmMaker.Application.Features.Lookups.Countries.Deactivate;
-using FilmMaker.Application.Features.Lookups.Countries.GetAll;
-using FilmMaker.Application.Features.Lookups.Countries.GetById;
-using FilmMaker.Application.Features.Lookups.Countries.Update;
-using FilmMaker.Application.Features.Profiles.Admin.Create;
-using FilmMaker.Application.Features.Profiles.Admin.Update;
-using FilmMaker.Application.Features.Profiles.GetMyProfile;
-using FilmMaker.Application.Features.Profiles.LocationManagers.Create;
-using FilmMaker.Application.Features.Profiles.LocationManagers.Update;
-using FilmMaker.Application.Features.Profiles.LocationOwners.Create;
-using FilmMaker.Application.Features.Profiles.LocationOwners.Update;
-using FilmMaker.Application.Features.Profiles.ProductionCompanies.Create;
-using FilmMaker.Application.Features.Profiles.ProductionCompanies.Update;
-using FilmMaker.Application.Features.Profiles.ServiceProviders.Create;
-using FilmMaker.Application.Features.Profiles.ServiceProviders.Update;
-using FilmMaker.Application.Features.VerificationRequests.Submit;
+using FilmMaker.Application.Abstractions.Documents;
+using FilmMaker.Application.Abstractions.Realtime;
 using FilmMaker.Application.Abstractions.Storage;
+using FilmMaker.API.Documents;
+using FilmMaker.API.Realtime;
 using FilmMaker.API.Storage;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.OpenApi.Models;
 
+const string ChatHubPath = "/hubs/chat";
+const string CorsPolicy = "FilmMakerCors";
+
 var builder = WebApplication.CreateBuilder(args);
+
 // Add services to the container.
-builder.Services.AddControllers();
-builder.Services.AddScoped<SignupUseCase>();
-builder.Services.AddScoped<LoginUseCase>();
-builder.Services.AddScoped<GetCurrentUserUseCase>();
-builder.Services.AddScoped<GetCountriesUseCase>();
-builder.Services.AddScoped<GetCountryByIdUseCase>();
-builder.Services.AddScoped<CreateCountryUseCase>();
-builder.Services.AddScoped<UpdateCountryUseCase>();
-builder.Services.AddScoped<DeactivateCountryUseCase>();
-builder.Services.AddScoped<CreateAdminProfileUseCase>();
-builder.Services.AddScoped<CreateLocationManagerProfileUseCase>();
-builder.Services.AddScoped<CreateLocationOwnerProfileUseCase>();
-builder.Services.AddScoped<CreateProductionCompanyProfileUseCase>();
-builder.Services.AddScoped<CreateServiceProviderProfileUseCase>();
-builder.Services.AddScoped<GetMyProfileUseCase>();
-builder.Services.AddScoped<UpdateAdminProfileUseCase>();
-builder.Services.AddScoped<UpdateLocationManagerProfileUseCase>();
-builder.Services.AddScoped<UpdateLocationOwnerProfileUseCase>();
-builder.Services.AddScoped<UpdateProductionCompanyProfileUseCase>();
-builder.Services.AddScoped<UpdateServiceProviderProfileUseCase>();
-builder.Services.AddScoped<SubmitVerificationRequestUseCase>();
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Register every Application use case by convention: any concrete class named "*UseCase".
+// Adding a new use case then only requires creating the class - no wiring needed here.
+var applicationAssembly = typeof(SignupUseCase).Assembly;
+foreach (var useCaseType in applicationAssembly.GetTypes()
+    .Where(type => type is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false }
+        && type.Name.EndsWith("UseCase", StringComparison.Ordinal)))
+{
+    builder.Services.AddScoped(useCaseType);
+}
+
 builder.Services.AddScoped<IAssetFileStorage, LocalAssetFileStorage>();
+builder.Services.AddSingleton<IItineraryPdfGenerator, ItineraryPdfGenerator>();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Real-time chat (SignalR) - a push layer on top of the REST chat endpoints.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, NameIdentifierUserIdProvider>();
+builder.Services.AddScoped<IChatRealtimeNotifier, SignalRChatRealtimeNotifier>();
+
+// A browser SignalR client sends credentials, so the CORS policy needs explicit origins.
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddPolicy(CorsPolicy, policy =>
+{
+    if (corsOrigins.Length > 0)
+    {
+        policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+    }
+}));
+
+// WebSocket connections cannot send an Authorization header, so for the hub path the JWT is read
+// from the `access_token` query-string parameter instead.
+builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+{
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            if (!string.IsNullOrEmpty(accessToken)
+                && context.HttpContext.Request.Path.StartsWithSegments(ChatHubPath))
+            {
+                context.Token = accessToken;
+            }
+
+            return Task.CompletedTask;
+        }
+    };
+});
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 
@@ -96,10 +118,14 @@ app.UseHttpsRedirection();
 
 app.UseStaticFiles();
 
+app.UseCors(CorsPolicy);
+
 app.UseAuthentication();
 
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapHub<ChatHub>(ChatHubPath);
 
 app.Run();

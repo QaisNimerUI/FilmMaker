@@ -23,4 +23,12 @@ public interface IAssetFileStorage
     Task<string> SaveVerificationIbanDocumentAsync(
         AssetFile file,
         CancellationToken cancellationToken);
+
+    Task<string> SaveLocationMediaAsync(
+        AssetFile file,
+        CancellationToken cancellationToken);
+
+    Task<string> SaveServiceImageAsync(
+        AssetFile file,
+        CancellationToken cancellationToken);
 }
